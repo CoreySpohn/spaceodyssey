@@ -5,6 +5,7 @@ Both executors on survey_1: hand histories, parity between scan and host, bookke
 
 import dataclasses
 
+import equinox as eqx
 import jax.numpy as jnp
 import jax.random as jr
 import numpy as np
@@ -112,18 +113,17 @@ def test_no_flag_trips_on_baseline():
 
 
 def test_executors_are_compiled_once():
-    traces = []
 
+    @eqx.debug.assert_max_traces(max_traces=1)
     def counting_wake(carry, ev):
-        traces.append(1)
         return core.wake_by_audience(carry, ev)
 
     truths, roots = worlds(2)
     CompiledExecutor().run(builder.survey_1(), truths, roots, 12, wake_fn=counting_wake)
-    n = len(traces)
-    assert n >= 1
+    assert eqx.debug.get_num_traces(counting_wake) == 1
+    # Equal study structure: a retrace would raise inside the wrapped wake.
     CompiledExecutor().run(builder.survey_1(), truths, roots, 12, wake_fn=counting_wake)
-    assert len(traces) == n  # equal study structure: no retrace
+    assert eqx.debug.get_num_traces(counting_wake) == 1
 
 
 class _DrawingWait(core.AbstractPolicy):
